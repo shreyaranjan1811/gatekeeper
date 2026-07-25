@@ -1,25 +1,20 @@
-console.log("Gatekeeper active");
+console.log("Gatekeeper content script loaded");
 
-// intercept fetch (MOST RELIABLE)
-const originalFetch = window.fetch;
+window.addEventListener("message", (event) => {
+  if (event.source !== window) return;
+  if (event.data?.type !== "GATEKEEPER_PROMPT") return;
 
-window.fetch = async function (...args) {
+  const prompt = event.data.prompt;
+  if (!prompt) return;
 
-    const url = args[0];
+  console.log("Captured prompt:", prompt);
 
-    // only intercept OpenAI / ChatGPT requests
-    if (typeof url === "string" && url.includes("conversation")) {
-
-        console.log("ChatGPT API call detected:", url);
-
-        try {
-            const cloned = args[1]?.body;
-
-            console.log("Request body:", cloned);
-
-        } catch (e) {}
-
-    }
-
-    return originalFetch.apply(this, args);
-};
+  fetch("http://127.0.0.1:8000/analyze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt }),
+  })
+    .then((res) => res.json())
+    .then((data) => console.log("Gatekeeper result:", data))
+    .catch((err) => console.error("Gatekeeper fetch failed:", err));
+});
